@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Harf Treni - Eğitici Oyun</title>
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- React & ReactDOM CDN -->
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<!-- Babel for JSX -->
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<!-- Google Fonts: Quicksand -->
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@700&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; padding: 0; overflow: hidden; font-family: 'Quicksand', sans-serif; touch-action: manipulation; }
+.font-quicksand { font-family: 'Quicksand', sans-serif; }
+@keyframes drift { from { transform: translateX(-10%); } to { transform: translateX(110%); } }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes puf { 
+0% { opacity: 0; transform: translateY(0) scale(0.5); } 
+50% { opacity: 1; transform: translateY(-40px) scale(1.2); } 
+100% { opacity: 0; transform: translateY(-60px) scale(1.5); } 
+}
+.animate-drift-20 { animation: drift 20s linear infinite; }
+.animate-drift-25 { animation: drift 25s linear infinite; }
+.animate-float { animation: float 3s ease-in-out infinite; }
+.animate-puf { animation: puf 1s ease-out forwards; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+// --- SVG & Dekoratif Bileşenler ---
+const Cloud = () => (
+<svg width="100" height="50" viewBox="0 0 120 60" fill="white">
+<circle cx="30" cy="35" r="25" />
+<circle cx="60" cy="25" r="25" />
+<circle cx="90" cy="35" r="25" />
+</svg>
+);
+
+const Sunflower = () => (
+<div className="relative w-8 h-16 md:w-12 md:h-24 flex flex-col items-center">
+<div className="absolute top-0 w-8 h-8 md:w-10 md:h-10 flex items-center justify-center">
+{[0, 45, 90, 135, 180, 225, 270, 315].map(deg => (
+<div key={deg} className="absolute w-8 h-2 md:w-10 md:h-3 bg-yellow-400 rounded-full" style={{ transform: `rotate(${deg}deg)` }} />
+))}
+<div className="relative w-4 h-4 md:w-6 md:h-6 bg-amber-900 rounded-full flex items-center justify-center text-[6px] md:text-[8px]">😊</div>
+</div>
+<div className="w-1.5 h-12 md:w-2 md:h-20 bg-green-600 rounded-full mt-6 md:mt-8" />
+</div>
+);
+
+const HeartIcon = () => (
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 md:w-8 md:h-8 text-red-500 drop-shadow-md">
+<path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.75 3c1.99 0 3.751.98 4.825 2.483C13.699 3.98 15.46 3 17.45 3c3.036 0 5.5 2.322 5.5 5.25 0 3.925-2.438 7.111-4.739 9.256a25.181 25.181 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z" />
+</svg>
+);
+
+// --- Tren Bileşenleri ---
+const Locomotive = ({ pufAnimation }) => (
+<div className="w-16 h-14 md:w-32 md:h-28 relative">
+{pufAnimation && (
+<div className="absolute -top-8 left-4 md:-top-12 md:left-8 font-quicksand text-zinc-500 text-xs md:text-xl font-bold animate-puf z-10 whitespace-nowrap">
+Puf! ☁️
+</div>
+)}
+<div className="absolute top-0 left-3 w-4 h-6 md:left-6 md:w-8 md:h-12 bg-red-600 rounded-t-lg border-x-[1px] md:border-x-4 border-red-700" />
+<div className="absolute bottom-2 left-0 w-full h-8 md:bottom-4 md:h-16 bg-red-500 rounded-lg border-b-[3px] md:border-b-8 border-red-700" />
+<div className="absolute bottom-4 right-0 w-8 h-10 md:bottom-8 md:w-16 md:h-20 bg-blue-500 rounded-t-xl border-x-[1px] md:border-x-4 border-blue-600" />
+<div className="absolute bottom-9 right-1 w-5 h-4 md:bottom-16 md:right-3 md:w-10 md:h-8 bg-sky-100 rounded-md border-[1px] md:border-2 border-blue-400" />
+<div className="absolute -bottom-1 left-1 w-5 h-5 md:-bottom-2 md:left-2 md:w-8 md:h-8 bg-zinc-800 rounded-full border-[1px] md:border-4 border-zinc-600 animate-spin" />
+<div className="absolute -bottom-1 right-1 w-5 h-5 md:-bottom-2 md:right-2 md:w-8 md:h-8 bg-zinc-800 rounded-full border-[1px] md:border-4 border-zinc-600 animate-spin" />
+</div>
+);
+
+const Wagon = ({ letter, isTarget, solved, solvedLetter, isWrong }) => {
+const bgColor = isTarget ? (solved ? 'bg-green-500' : (isWrong ? 'bg-red-500' : 'bg-gray-300')) : 'bg-blue-400';
+const borderColor = isTarget ? (solved ? 'border-green-600' : (isWrong ? 'border-red-600' : 'border-gray-400')) : 'border-blue-600';
+const textColor = isTarget ? ((solved || isWrong) ? 'text-white' : 'text-gray-500') : 'text-white';
+
+return (
+<div className="w-14 h-12 md:w-24 md:h-20 relative">
+<div className="absolute -left-1 bottom-4 w-2 h-1 md:-left-2 md:bottom-6 md:w-4 md:h-2 bg-zinc-700" />
+<div className={`absolute bottom-2 left-0 w-full h-8 md:bottom-4 md:h-14 ${bgColor} rounded-lg border-b-[3px] md:border-b-8 ${borderColor} flex items-center justify-center shadow-md transition-colors duration-500`}>
+<span className={`font-quicksand text-xl md:text-4xl ${textColor}`}>
+{isTarget ? (solved ? solvedLetter : '?') : letter}
+</span>
+</div>
+<div className="absolute -bottom-1 left-1 w-4 h-4 md:-bottom-2 md:left-2 md:w-6 md:h-6 bg-zinc-800 rounded-full border-[1px] border-zinc-600 animate-spin" />
+<div className="absolute -bottom-1 right-1 w-4 h-4 md:-bottom-2 md:right-2 md:w-6 md:h-6 bg-zinc-800 rounded-full border-[1px] border-zinc-600 animate-spin" />
+</div>
+);
+};
+
+// --- Ana Uygulama ---
+const App = () => {
+const [gameState, setGameState] = useState('playing'); 
+const [score, setScore] = useState(0);
+const [currentLevel, setCurrentLevel] = useState(0);
+const [pufAnimation, setPufAnimation] = useState(false);
+const [lives, setLives] = useState(3);
+
+const levels = [
+{ sequence: ['A', 'B', 'C', '?'], options: ['Ç', 'D', 'E'], answer: 'Ç' },
+{ sequence: ['D', 'E', '?', 'G'], options: ['F', 'Ğ', 'H'], answer: 'F' },
+{ sequence: ['G', 'Ğ', 'H', '?'], options: ['I', 'İ', 'J'], answer: 'I' },
+{ sequence: ['H', 'I', '?', 'J'], options: ['İ', 'K', 'L'], answer: 'İ' },
+{ sequence: ['J', 'K', 'L', '?'], options: ['M', 'N', 'O'], answer: 'M' },
+{ sequence: ['O', 'Ö', '?', 'R'], options: ['P', 'S', 'Ş'], answer: 'P' },
+{ sequence: ['P', 'R', 'S', '?'], options: ['Ş', 'T', 'U'], answer: 'Ş' },
+{ sequence: ['S', 'Ş', '?', 'U'], options: ['T', 'Ü', 'V'], answer: 'T' },
+{ sequence: ['U', 'Ü', 'V', '?'], options: ['Y', 'Z', 'A'], answer: 'Y' },
+{ sequence: ['V', 'Y', '?', 'A'], options: ['Z', 'B', 'C'], answer: 'Z' },
+{ sequence: ['1', '2', '3', '?'], options: ['4', '5', '6'], answer: '4' },
+{ sequence: ['7', '8', '?', '10'], options: ['9', '0', '1'], answer: '9' },
+];
+
+const level = levels[currentLevel % levels.length];
+
+const handleOptionClick = (letter) => {
+if (gameState !== 'playing') return;
+
+if (letter === level.answer) {
+setGameState('success');
+setScore(s => s + 10);
+setTimeout(() => {
+setGameState('playing');
+setCurrentLevel(l => l + 1);
+}, 2000);
+} else {
+setGameState('error');
+setPufAnimation(true);
+const newLives = lives - 1;
+setLives(newLives);
+
+setTimeout(() => {
+setPufAnimation(false);
+if (newLives <= 0) {
+setGameState('gameover');
+} else {
+setGameState('playing');
+setCurrentLevel(l => l + 1); 
+}
+}, 1500);
+}
+};
+
+const resetGame = () => {
+setGameState('playing');
+setScore(0);
+setCurrentLevel(0);
+setLives(3);
+};
+
+return (
+<div className="relative w-full h-screen overflow-hidden select-none" style={{ background: 'linear-gradient(to bottom, #38bdf8, #bae6fd)' }}>
+{/* Background */}
+<div className="absolute top-10 left-[5%] opacity-80 animate-drift-20"><Cloud /></div>
+<div className="absolute top-24 left-[40%] opacity-60 animate-drift-25"><Cloud /></div>
+<div className="absolute top-4 right-4 w-12 h-12 md:top-8 md:right-8 md:w-20 md:h-20 bg-yellow-300 rounded-full shadow-[0_0_40px_rgba(253,224,71,0.7)]" />
+<div className="absolute bottom-0 w-full h-1/2 overflow-hidden">
+<svg viewBox="0 0 1440 320" className="absolute bottom-0 w-full h-full preserve-aspect-ratio-none">
+<path fill="#4ade80" d="M0,224L80,208C160,192,320,160,480,176C640,192,800,256,960,266.7C1120,277,1280,235,1360,213.3L1440,192L1440,320L1360,320C1280,320,1120,320,960,320C800,320,640,320,480,320C320,320,160,320,80,320L0,320Z"></path>
+</svg>
+</div>
+
+{/* Decor */}
+<div className="absolute bottom-32 left-4 md:bottom-24 md:left-10"><Sunflower /></div>
+<div className="absolute bottom-28 left-16 md:bottom-20 md:left-32 scale-75"><Sunflower /></div>
+<div className="absolute bottom-34 right-4 md:bottom-28 md:right-20 scale-90"><Sunflower /></div>
+
+{/* Track */}
+<div className="absolute bottom-40 md:bottom-32 w-full h-2 md:h-4 bg-zinc-600 flex justify-around items-center px-4 shadow-lg">
+{Array.from({ length: 30 }).map((_, i) => (
+<div key={i} className="w-1 h-3 md:w-2 md:h-6 bg-zinc-800 rounded-sm" />
+))}
+</div>
+
+{/* Train Container */}
+<div className="absolute bottom-44 md:bottom-36 left-1/2 -translate-x-1/2 flex items-end gap-1 md:gap-2 transition-transform duration-500 w-full max-w-[95vw] justify-center z-10">
+<Locomotive pufAnimation={pufAnimation} />
+{level.sequence.map((char, index) => (
+<Wagon 
+key={index} 
+letter={char} 
+isTarget={char === '?'} 
+solved={gameState === 'success' && char === '?'}
+isWrong={gameState === 'error' && char === '?'}
+solvedLetter={level.answer} 
+/>
+))}
+</div>
+
+{/* UI Headers */}
+<div className="absolute top-4 left-4 md:top-6 md:left-6 flex items-center gap-4 z-20">
+<div className="bg-white/95 backdrop-blur-sm px-4 py-1.5 md:px-6 md:py-2 rounded-full border-2 md:border-4 border-blue-400 shadow-xl">
+<span className="font-quicksand text-base md:text-2xl text-blue-600">Puan: {score}</span>
+</div>
+<div className="flex gap-1 md:gap-2">
+{Array.from({ length: 3 }).map((_, i) => (
+<div key={i} className={`transition-opacity duration-300 ${i < lives ? 'opacity-100' : 'opacity-20'}`}>
+<HeartIcon />
+</div>
+))}
+</div>
+</div>
+
+{/* OPTIONS AREA - FIXED FOR MOBILE */}
+<div className="absolute bottom-6 md:bottom-10 left-0 w-full flex justify-center gap-4 md:gap-10 px-4 z-30 pb-6 md:pb-0">
+{level.options.map((letter) => (
+<button
+key={letter}
+onClick={() => handleOptionClick(letter)}
+disabled={gameState !== 'playing'}
+className="group relative transition-transform active:scale-90 disabled:opacity-50"
+>
+<div className="w-16 h-16 md:w-24 md:h-24 bg-amber-100 rounded-2xl border-b-8 border-amber-300 flex items-center justify-center shadow-[0_8px_0_0_#d97706] md:shadow-[0_12px_0_0_#d97706] animate-float">
+<span className="font-quicksand text-4xl md:text-6xl text-amber-900 pointer-events-none">{letter}</span>
+</div>
+</button>
+))}
+</div>
+
+{/* Modals */}
+{gameState === 'success' && (
+<div className="absolute inset-0 flex items-center justify-center bg-green-500/20 backdrop-blur-[2px] z-50">
+<div className="bg-white p-6 md:p-8 rounded-3xl border-4 md:border-8 border-green-400 shadow-2xl scale-100 md:scale-110 transition-transform animate-bounce">
+<h2 className="font-quicksand text-3xl md:text-4xl text-green-600 text-center">Harika! 🌟</h2>
+</div>
+</div>
+)}
+
+{gameState === 'error' && (
+<div className="absolute inset-0 flex items-center justify-center bg-red-500/20 backdrop-blur-[2px] z-50">
+<div className="bg-white p-6 md:p-8 rounded-3xl border-4 md:border-8 border-red-400 shadow-2xl scale-100 md:scale-110 transition-transform animate-pulse text-center">
+<h2 className="font-quicksand text-3xl md:text-4xl text-red-600">Aman! 🚂</h2>
+<p className="font-quicksand text-base md:text-xl text-gray-500 mt-2">Sıradaki soruya gidiyoruz...</p>
+</div>
+</div>
+)}
+
+{gameState === 'gameover' && (
+<div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-md z-50 p-4">
+<div className="bg-white p-8 md:p-12 rounded-[2rem] border-4 md:border-8 border-blue-400 shadow-2xl text-center w-full max-w-md">
+<h2 className="font-quicksand text-4xl md:text-6xl text-blue-600 mb-2">Oyun Bitti!</h2>
+<p className="font-quicksand text-2xl md:text-3xl text-gray-600 mb-8">Puanın: <span className="text-orange-500 font-bold">{score}</span></p>
+<button 
+onClick={resetGame}
+className="bg-green-500 hover:bg-green-600 text-white font-quicksand text-2xl md:text-3xl px-10 py-5 rounded-full shadow-[0_8px_0_0_#15803d] transition-all hover:translate-y-1 hover:shadow-[0_4px_0_0_#15803d] active:translate-y-2 active:shadow-none"
+>
+Tekrar Dene
+</button>
+</div>
+</div>
+)}
+</div>
+);
+};
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
